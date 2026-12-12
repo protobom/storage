@@ -91,6 +91,8 @@ CREATE TABLE node_lists (
 -- Nodes are keyed by their protobom id and linked to node lists through
 -- node_list_nodes, allowing a node to be shared across documents.
 -- type stores Node.NodeType (0 PACKAGE, 1 FILE).
+-- file_kind stores Node.FileKind (0 UNKNOWN_FILE_KIND, 1 FILE_KIND_FILE,
+-- 2 FILE_KIND_DIRECTORY).
 CREATE TABLE nodes (
     id                TEXT     PRIMARY KEY,
     type              SMALLINT NOT NULL DEFAULT 0,
@@ -106,6 +108,8 @@ CREATE TABLE nodes (
     comment           TEXT     NOT NULL DEFAULT '',
     summary           TEXT     NOT NULL DEFAULT '',
     description       TEXT     NOT NULL DEFAULT '',
+    content_type      TEXT     NOT NULL DEFAULT '',  -- media type (RFC 6838)
+    file_kind         SMALLINT NOT NULL DEFAULT 0,
     release_date      TIMESTAMPTZ,
     build_date        TIMESTAMPTZ,
     valid_until_date  TIMESTAMPTZ,
@@ -130,7 +134,8 @@ CREATE INDEX idx_node_list_nodes_node ON node_list_nodes (node_id);
 -- ====================================================================
 
 -- Node.identifiers: map<SoftwareIdentifierType, value>.
--- type stores SoftwareIdentifierType (0 UNKNOWN, 1 PURL, 2 CPE22, 3 CPE23, 4 GITOID).
+-- type stores SoftwareIdentifierType (0 UNKNOWN, 1 PURL, 2 CPE22, 3 CPE23, 4 GITOID,
+-- 5 SWHID).
 CREATE TABLE node_identifiers (
     node_id TEXT     NOT NULL REFERENCES nodes (id) ON DELETE CASCADE,
     type    SMALLINT NOT NULL,
@@ -223,6 +228,7 @@ CREATE TABLE persons (
     id                    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name                  TEXT    NOT NULL DEFAULT '',
     is_org                BOOLEAN NOT NULL DEFAULT FALSE,
+    is_software_agent     BOOLEAN NOT NULL DEFAULT FALSE,
     email                 TEXT    NOT NULL DEFAULT '',
     url                   TEXT    NOT NULL DEFAULT '',
     phone                 TEXT    NOT NULL DEFAULT '',

@@ -14,9 +14,12 @@ model in [`protobom/api/sbom.proto`](https://github.com/protobom/protobom/blob/m
 | [`schema.ansi.sql`](./schema.ansi.sql) | Engine-neutral reference schema using portable types. Apply this (with the type mapping noted in its header) on engines such as MySQL/MariaDB, SQLite, SQL Server or Oracle. |
 | [`schema.ansi-no-json.sql`](./schema.ansi-no-json.sql) | Same as `schema.ansi.sql` but with **no JSON columns**: the scalar string arrays are fully normalized into ordered child tables. Use on engines without a usable JSON type. |
 | [`schema.postgres.sql`](./schema.postgres.sql) | PostgreSQL-tuned variant using native `JSONB`, `TIMESTAMPTZ`, identity columns, etc. |
+| [`schema.clickhouse.sql`](./schema.clickhouse.sql) | Denormalized ClickHouse schema used by the [`clickhouse` backend](../../backends/clickhouse). |
 
-Both files describe the __same logical model__**__ and the same table/column names,
-only the physical types and a few syntactic details differ.
+The ANSI and PostgreSQL files describe the **same logical model** and the same
+table/column names, only the physical types and a few syntactic details differ.
+The ClickHouse schema is a separate, denormalized layout that belongs to its
+backend, the notes below do not describe it.
 
 ## Schema Notes
 
@@ -80,6 +83,14 @@ integers in corresponding `SMALLINT` columns.
 | 0 | PACKAGE |
 | 1 | FILE |
 
+### `Node.FileKind` > `nodes.file_kind`
+
+| Code | Name |
+| --- | --- |
+| 0 | UNKNOWN_FILE_KIND |
+| 1 | FILE_KIND_FILE |
+| 2 | FILE_KIND_DIRECTORY |
+
 ### `Edge.Type` > `edges.type`
 
 | Code | Name | Code | Name | Code | Name |
@@ -119,20 +130,22 @@ integers in corresponding `SMALLINT` columns.
 | 2 | CPE22 |
 | 3 | CPE23 |
 | 4 | GITOID |
+| 5 | SWHID |
 
 ### `HashAlgorithm` > `*_hashes.algorithm`
 
 | Code | Name | Code | Name |
 | --- | --- | --- | --- |
-| 0 | UNKNOWN | 9 | BLAKE2B_256 |
-| 1 | MD5 | 10 | BLAKE2B_384 |
-| 2 | SHA1 | 11 | BLAKE2B_512 |
-| 3 | SHA256 | 12 | BLAKE3 |
-| 4 | SHA384 | 13 | MD2 |
-| 5 | SHA512 | 14 | ADLER32 |
-| 6 | SHA3_256 | 15 | MD4 |
-| 7 | SHA3_384 | 16 | MD6 |
-| 8 | SHA3_512 | 17 | SHA224 |
+| 0 | UNKNOWN | 10 | BLAKE2B_384 |
+| 1 | MD5 | 11 | BLAKE2B_512 |
+| 2 | SHA1 | 12 | BLAKE3 |
+| 3 | SHA256 | 13 | MD2 |
+| 4 | SHA384 | 14 | ADLER32 |
+| 5 | SHA512 | 15 | MD4 |
+| 6 | SHA3_256 | 16 | MD6 |
+| 7 | SHA3_384 | 17 | SHA224 |
+| 8 | SHA3_512 | 18 | STREEBOG_256 |
+| 9 | BLAKE2B_256 | 19 | STREEBOG_512 |
 
 ### `Purpose` > `node_purposes.purpose`
 
