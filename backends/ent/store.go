@@ -37,6 +37,9 @@ type (
 
 var errNativeIDMap = errors.New("retrieving node map from context")
 
+// Stay within SQLite's legacy default bound on variables per statement.
+const maxBulkVariables = 999
+
 // Store implements the storage.Storer interface.
 func (backend *Backend) Store(doc *sbom.Document, opts *storage.StoreOptions) error {
 	if backend.client == nil {
@@ -437,12 +440,14 @@ func (backend *Backend) saveNodes(nodes []*sbom.Node, opts ...func(*ent.NodeCrea
 			)
 		}
 
-		err := tx.Node.CreateBulk(builders...).
-			OnConflict().
-			Ignore().
-			Exec(backend.ctx)
-		if err != nil && !ent.IsConstraintError(err) {
-			return fmt.Errorf("saving nodes: %w", err)
+		for batch := range slices.Chunk(builders, maxBulkVariables/len(node.Columns)) {
+			err := tx.Node.CreateBulk(batch...).
+				OnConflict().
+				Ignore().
+				Exec(backend.ctx)
+			if err != nil && !ent.IsConstraintError(err) {
+				return fmt.Errorf("saving nodes: %w", err)
+			}
 		}
 
 		for _, fn := range fns {
