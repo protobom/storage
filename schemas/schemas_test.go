@@ -37,7 +37,8 @@ type layout struct {
 	messages map[string][]string
 
 	// fields gives the place of the fields that are not stored under their own
-	// name in the place of their message, keyed "Message.field".
+	// name in the place of their message, keyed "Message.field". A field kept
+	// in several places lists them all, separated by spaces.
 	fields map[string]string
 
 	// unmodeled lists the fields the schema leaves out, with the reason.
@@ -109,8 +110,6 @@ func noJSONFields() map[string]string {
 // which folds the metadata into the documents table and the collections of a
 // node into tuple columns.
 func clickhouseLayout() layout {
-	const pending = "not yet stored by the clickhouse backend"
-
 	return layout{
 		file: "schema.clickhouse.sql",
 		messages: map[string][]string{
@@ -141,12 +140,11 @@ func clickhouseLayout() layout {
 			"Node.primary_purpose":   "nodes.purposes",
 			"Edge.from":              "edges.from_node_id",
 			"Edge.to":                "edges.to_node_ids",
+			"Person.is_software_agent": "documents.authors_is_software_agent " +
+				"nodes.suppliers_is_software_agent nodes.originators_is_software_agent",
 		},
 		unmodeled: map[string]string{
-			"Person.contacts":          "recursive, kept only in the document blob",
-			"Person.is_software_agent": pending,
-			"Node.content_type":        pending,
-			"Node.file_kind":           pending,
+			"Person.contacts": "recursive, kept only in the document blob",
 		},
 	}
 }
@@ -305,7 +303,8 @@ func firstWords(list string) map[string]string {
 }
 
 // parseSchema returns the places a schema file defines: its tables, their
-// columns and the elements of their tuple columns.
+// columns, whether created with the table or added to it later, and the
+// elements of their tuple columns.
 func parseSchema(ddl string) map[string]bool {
 	const tuple = "Tuple("
 
@@ -331,6 +330,11 @@ func parseSchema(ddl string) map[string]bool {
 		}
 	}
 
+	addColumn := regexp.MustCompile(`(?i)ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?(\w+)`)
+	for _, match := range addColumn.FindAllStringSubmatch(ddl, -1) {
+		places[match[1]+"."+match[2]] = true
+	}
+
 	return places
 }
 
@@ -347,7 +351,7 @@ func checkField(t *testing.T, lay *layout, places map[string]bool, message, fiel
 	}
 
 	if place, moved := lay.fields[key]; moved {
-		expected = []string{place}
+		expected = strings.Fields(place)
 	}
 
 	missing := slices.DeleteFunc(slices.Clone(expected), func(place string) bool { return places[place] })

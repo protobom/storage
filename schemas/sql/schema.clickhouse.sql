@@ -113,3 +113,31 @@ CREATE TABLE IF NOT EXISTS edges
 )
 ENGINE = ReplacingMergeTree(stored_at)
 ORDER BY (document_id, from_node_id, type);
+
+-- ====================================================================
+-- Additions
+-- ====================================================================
+-- Columns added after the first release of this schema. The CREATE TABLE
+-- statements above are frozen: every later column is appended here with
+-- ADD COLUMN IF NOT EXISTS, so applying this file brings a new database and an
+-- existing one to the same shape and is safe to repeat. Rows stored before a
+-- column existed read its default.
+--
+-- Person.is_software_agent is not added to the person tuples, whose type
+-- cannot grow in place. It is kept in an array parallel to each person column:
+-- element N belongs to person N. Rows stored before these columns existed read
+-- false for every person, computed from the person column on read. On those
+-- rows length() alone can return 0, because ClickHouse may answer it from the
+-- array sizes without computing the default. To write the values out, store
+-- the document again or run once:
+--   ALTER TABLE <table> MATERIALIZE COLUMN <column>
+
+-- protobom v0.7.0
+ALTER TABLE nodes ADD COLUMN IF NOT EXISTS content_type String; -- Node.content_type
+ALTER TABLE nodes ADD COLUMN IF NOT EXISTS file_kind Int16;     -- Node.FileKind (0 unknown, 1 file, 2 directory)
+ALTER TABLE nodes ADD COLUMN IF NOT EXISTS suppliers_is_software_agent Array(Bool)
+    DEFAULT arrayMap(person -> false, suppliers);
+ALTER TABLE nodes ADD COLUMN IF NOT EXISTS originators_is_software_agent Array(Bool)
+    DEFAULT arrayMap(person -> false, originators);
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS authors_is_software_agent Array(Bool)
+    DEFAULT arrayMap(person -> false, authors);
