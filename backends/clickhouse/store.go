@@ -41,7 +41,11 @@ type documentRow struct {
 	Tools         []toolTuple      `ch:"tools"`
 	Authors       []personTuple    `ch:"authors"`
 	RootElements  []string         `ch:"root_elements"`
-	SourceSize    int64            `ch:"source_size"`
+
+	// Parallel to Authors: Person.is_software_agent of each author.
+	AuthorsIsSoftwareAgent []bool `ch:"authors_is_software_agent"`
+
+	SourceSize int64 `ch:"source_size"`
 }
 
 // nodeRow mirrors the columns of the nodes table.
@@ -74,7 +78,15 @@ type nodeRow struct {
 	ExternalReferences []extRefTuple    `ch:"external_references"`
 	Suppliers          []personTuple    `ch:"suppliers"`
 	Originators        []personTuple    `ch:"originators"`
-	Type               int16            `ch:"type"`
+
+	// Columns added for protobom v0.7.0. The two arrays run parallel to
+	// Suppliers and Originators with Person.is_software_agent of each person.
+	ContentType                string `ch:"content_type"`
+	SuppliersIsSoftwareAgent   []bool `ch:"suppliers_is_software_agent"`
+	OriginatorsIsSoftwareAgent []bool `ch:"originators_is_software_agent"`
+
+	Type     int16 `ch:"type"`
+	FileKind int16 `ch:"file_kind"`
 }
 
 // edgeRow mirrors the columns of the edges table.
@@ -102,7 +114,8 @@ type toolTuple struct {
 
 // personTuple is one element of the person tuple arrays (authors, suppliers,
 // originators). Person.contacts is intentionally not modeled here; full
-// fidelity is preserved in the document blob.
+// fidelity is preserved in the document blob. Person.is_software_agent is kept
+// in an array column parallel to each person column, see softwareAgentFlags.
 type personTuple struct {
 	Name  string `ch:"name"`
 	Email string `ch:"email"`
@@ -262,6 +275,8 @@ func newDocumentRow(key string, blob []byte, doc *sbom.Document, now time.Time) 
 		SourceHashes:  int16Map(source.GetHashes()),
 		RootElements:  doc.GetNodeList().GetRootElements(),
 		StoredAt:      now,
+
+		AuthorsIsSoftwareAgent: softwareAgentFlags(metadata.GetAuthors()),
 	}
 }
 
@@ -296,6 +311,11 @@ func newNodeRow(documentID string, node *sbom.Node, now time.Time) nodeRow {
 		Suppliers:          personTuples(node.GetSuppliers()),
 		Originators:        personTuples(node.GetOriginators()),
 		StoredAt:           now,
+
+		ContentType:                node.GetContentType(),
+		FileKind:                   toInt16(int32(node.GetFileKind())),
+		SuppliersIsSoftwareAgent:   softwareAgentFlags(node.GetSuppliers()),
+		OriginatorsIsSoftwareAgent: softwareAgentFlags(node.GetOriginators()),
 	}
 }
 
@@ -363,6 +383,17 @@ func personTuples(persons []*sbom.Person) []personTuple {
 	}
 
 	return tuples
+}
+
+// softwareAgentFlags returns Person.is_software_agent for each person, in
+// order. It fills the array columns that run parallel to the person tuples.
+func softwareAgentFlags(persons []*sbom.Person) []bool {
+	flags := make([]bool, 0, len(persons))
+	for _, person := range persons {
+		flags = append(flags, person.GetIsSoftwareAgent())
+	}
+
+	return flags
 }
 
 func propertyTuples(properties []*sbom.Property) []propertyTuple {
